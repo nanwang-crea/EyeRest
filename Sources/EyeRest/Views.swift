@@ -69,12 +69,48 @@ final class SettingsDraft: ObservableObject {
     @Published var value = EyeSettings()
 }
 
+private struct DurationControl: View {
+    let title: String
+    let unit: String
+    @Binding var value: Double
+    let bounds: ClosedRange<Double>
+    let step: Double
+    let presets: [Int]
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text(title)
+                Spacer()
+                Button { value = max(bounds.lowerBound, value - step) } label: {
+                    Image(systemName: "minus").frame(width: 32, height: 32).contentShape(Rectangle())
+                }.disabled(value <= bounds.lowerBound).accessibilityLabel("减少\(title)")
+                Text("\(Int(value))").monospacedDigit().frame(width: 60)
+                Text(unit).foregroundStyle(.secondary)
+                Button { value = min(bounds.upperBound, value + step) } label: {
+                    Image(systemName: "plus").frame(width: 32, height: 32).contentShape(Rectangle())
+                }.disabled(value >= bounds.upperBound).accessibilityLabel("增加\(title)")
+            }
+            HStack {
+                ForEach(presets, id: \.self) { preset in
+                    Button { value = Double(preset) } label: {
+                        Text("\(preset)\(unit)").frame(maxWidth: .infinity, minHeight: 32)
+                            .background(value == Double(preset) ? EyeStyle.accent.opacity(0.15) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            Slider(value: $value, in: bounds, step: 1)
+                .accessibilityLabel("\(title)，\(unit)")
+        }
+    }
+}
+
 struct DashboardView: View {
     @ObservedObject var model: AppModel
     @StateObject private var editor = SettingsDraft()
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("目间", systemImage: "leaf.fill").font(.system(size: 25, weight: .medium))
                     Text("A MOMENT FOR YOUR EYES").font(.system(size: 8, weight: .medium)).tracking(1.6).opacity(0.6)
@@ -95,29 +131,27 @@ struct DashboardView: View {
                         .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.12)))
                 }.buttonStyle(.plain)
-                Button(model.engine.phase == .paused ? "恢复提醒" : "暂停提醒") { model.pause() }.buttonStyle(.plain)
+                Button(model.engine.phase == .paused ? "恢复提醒" : "暂停提醒") { model.pause() }.controlSize(.large)
                 Spacer()
                 Text("20 · 20 · 远眺\n规律休息，比持续盯着屏幕更重要。")
                     .font(.caption).lineSpacing(6).opacity(0.7)
                 Text("仅作休息提醒，不替代医疗建议。") .font(.caption2).opacity(0.6)
             }
-            .padding(30).frame(width: 265).frame(maxHeight: .infinity)
+            .padding(24).frame(width: 230).frame(maxHeight: .infinity)
             .foregroundStyle(.white)
             .background(LinearGradient(colors: EyeStyle.colors("forest"), startPoint: .topLeading, endPoint: .bottomTrailing))
+            VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("你的护眼节奏").font(.title2.bold())
                         Text("自定义时间、画面，以及休息时的退出规则。") .foregroundStyle(.secondary)
                     }
                     SettingsCard("时间安排", symbol: "clock") {
                         VStack(alignment: .leading, spacing: 14) {
-                            Stepper(value: $editor.value.workMinutes, in: 1...180, step: 1) {
-                                Text("工作间隔：\(Int(editor.value.workMinutes)) 分钟")
-                            }
-                            Stepper(value: $editor.value.restSeconds, in: 5...1800, step: 5) {
-                                Text("休息时长：\(Int(editor.value.restSeconds)) 秒")
-                            }
+                            DurationControl(title: "工作间隔", unit: "分钟", value: $editor.value.workMinutes, bounds: 1...180, step: 1, presets: [20, 30, 45, 60])
+                            Divider()
+                            DurationControl(title: "休息时长", unit: "秒", value: $editor.value.restSeconds, bounds: 5...1800, step: 5, presets: [20, 30, 60, 120])
                             Text("休息是屏幕遮罩，不会让 Mac 系统睡眠。唤醒后重新计算工作周期。")
                                 .font(.caption).foregroundStyle(.secondary)
                         }.tint(EyeStyle.accent)
@@ -143,12 +177,16 @@ struct DashboardView: View {
                     }
                     SettingsCard("退出规则", symbol: "slider.horizontal.3") {
                         VStack(alignment: .leading, spacing: 12) {
-                            Toggle("允许提前结束本次休息", isOn: $editor.value.allowSkip)
-                            Toggle("允许休息期间直接退出应用", isOn: $editor.value.allowQuit)
+                            Toggle("允许提前结束本次休息", isOn: $editor.value.allowSkip).toggleStyle(.switch)
+                            Toggle("允许休息期间直接退出应用", isOn: $editor.value.allowQuit).toggleStyle(.switch)
                             Text("关闭后仅限制应用内操作，不阻止系统强制退出、切换应用或关机。休息期间不可修改设置。")
                                 .font(.caption).foregroundStyle(.secondary)
                         }.tint(EyeStyle.accent)
                     }
+                }.padding(22)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Button("恢复默认") { editor.value = EyeSettings() }
                         Spacer()
@@ -158,10 +196,11 @@ struct DashboardView: View {
                     Button("按已保存设置重新计时") { model.applyNow() }
                     Text(model.notice.isEmpty ? "保存不打断当前周期；新时长在下一个周期生效。" : model.notice)
                         .font(.caption).foregroundStyle(.secondary)
-                }.padding(26)
-            }.frame(maxWidth: .infinity).background(Color(nsColor: .windowBackgroundColor))
+                }.controlSize(.large).padding(20)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 780, height: 700)
+        .frame(minWidth: 820, minHeight: 560)
+        .clipped()
         .disabled(model.engine.phase == .resting)
         .onAppear { editor.value = model.settings }
     }

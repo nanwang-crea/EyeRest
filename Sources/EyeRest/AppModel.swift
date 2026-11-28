@@ -155,10 +155,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard model.engine.phase != .resting else { return }
         popover.performClose(nil)
         if dashboard == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 700), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 740), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.title = "EyeRest · 目间"
             window.isReleasedWhenClosed = false
-            window.contentViewController = NSHostingController(rootView: DashboardView(model: model))
+            let hosting = NSHostingView(rootView: DashboardView(model: model))
+            hosting.sizingOptions = []
+            hosting.autoresizingMask = [.width, .height]
+            window.contentView = hosting
+            window.contentMinSize = NSSize(width: 820, height: 560)
+            let available = (NSScreen.main?.visibleFrame.height ?? 800) - 40
+            window.setContentSize(NSSize(width: 860, height: max(560, min(740, available))))
             window.center()
             dashboard = window
         }
