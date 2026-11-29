@@ -3,15 +3,33 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel(terminate: { NSApp.terminate(nil) })
-    private lazy var runtime = RuntimeDriver(model: model)
+    let model: AppModel
+    private let workspaceCenter: NotificationCenter
+    private let screenCenter: NotificationCenter
+    private lazy var runtime = RuntimeDriver(model: model, center: workspaceCenter)
+
+    override convenience init() {
+        self.init(model: AppModel(terminate: { NSApp.terminate(nil) }))
+    }
+
+    init(model: AppModel,
+         workspaceCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+         screenCenter: NotificationCenter = .default) {
+        self.model = model
+        self.workspaceCenter = workspaceCenter
+        self.screenCenter = screenCenter
+        super.init()
+    }
     private var status: NSStatusItem!
     private let popover = NSPopover()
     private var dashboard: NSWindow?
     private var overlays: OverlayController!
     private var screenObserver: NSObjectProtocol?
+    private var lifecycleGeneration = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        lifecycleGeneration += 1
+        let generation = lifecycleGeneration
         NSApp.setActivationPolicy(.accessory)
         overlays = OverlayController(model: model)
         model.phaseChanged = { [weak self] in self?.sync() }
@@ -22,8 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 280, height: 290)
         popover.contentViewController = NSHostingController(rootView: MenuView(model: model, openSettings: { [weak self] in self?.showDashboard() }))
-        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.sync(rebuild: true) }
+        screenObserver = screenCenter.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.lifecycleGeneration == generation else { return }
+                self.sync(rebuild: true)
+            }
         }
         runtime.start()
         showDashboard()
@@ -60,8 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
     func applicationWillTerminate(_ notification: Notification) {
+        lifecycleGeneration += 1 // Invalidate screen deliveries already queued on MainActor.
         runtime.stop()
-        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        if let screenObserver { screenCenter.removeObserver(screenObserver) }
         screenObserver = nil
         model.phaseChanged = nil
         overlays?.hide()

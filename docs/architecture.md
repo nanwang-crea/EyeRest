@@ -33,9 +33,20 @@ sh scripts/check-model.sh
 swiftc Sources/EyeCore/Core.swift scripts/CoreSmoke.swift -o .build/core-smoke
 .build/core-smoke
 sh scripts/check-overlay.sh  # 需要活动桌面，会短暂显示真实遮罩
+sh scripts/check-runtime.sh
+sh scripts/check-integration.sh  # 需要活动桌面，会短暂显示真实遮罩
 sh scripts/package.sh
 ```
 
 本次上述命令整组退出码 0。AppModel 27 项 smoke 使用假时钟、假退出、UUID defaults suite 并清理，不链接 RuntimeDriver，不启动真实 Timer；覆盖持久化往返/损坏回退、保存时长延后、立即应用、严格/宽松操作、睡眠唤醒、暂停保留和自动阶段回调。EyeCore 16 项通过。真实 Overlay smoke 在两个屏幕（1710×1112、1920×1080，第二屏原点 1710,-18）验证每屏可见窗口、窗口及内容尺寸、rebuild 和 skip 清理，失败数 0。release 打包及 codesign --verify --strict 成功；CLT 链接器仍报告缺少 Developer/usr/lib 和 Developer/Library/Frameworks 搜索路径警告，但构建成功。
 
-验证限制：完整 XCTest 在当前 CLT 环境不可用，本次未重跑；smoke 不替代 XCTest。真实遮罩测试不等于人工视觉验收，也不覆盖 UI 点击/草稿交互、真实睡眠和电源事件、driver start/stop 时序、自动倒计时驱动的遮罩、热插拔、Spaces、Stage Manager、系统注销/重启/关机。最低 macOS 13、Intel、Developer ID/公证与 quarantine 分发未验证。编译通过正式 require_unsandboxed 审批执行，没有绕过拒绝。
+### 生命周期补充验证
+
+后续新增 Runtime smoke 14 项、AppDelegate 集成 smoke 19 项（当前双屏），最终重跑均退出 0；AppModel 27 项也重跑通过。正式入口使用 swiftc 编译全部 EyeRest 源文件成功，但未启动完整 SwiftUI 入口验收。本轮命令在默认沙箱成功，未重新打包 dist 应用；上一段构建与签名结果属于此前性能优化验证。
+
+- Runtime：真实 0.25 秒 RunLoop Timer，重复 start/stop、stop/start、observer 数量/移除、睡眠唤醒与暂停保留。真实 timer.fire() 后同 turn stop 或 stop/start，以时钟读取数验证旧排队 Task 失效；新 timer 临时延后以隔离干扰，随后恢复并确认工作。
+- 集成：NSApplication.run 触发正式 AppDelegate launch，真实 runtime → model → phaseChanged → sync → OverlayController；覆盖自动进入/完成休息、skip 同步隐藏、屏幕通知重建及双屏窗口/内容尺寸、dashboard 关闭重开复用、休息期间拒绝打开设置、终止清理。
+- 先复现后修复：休息时同 turn 发送屏幕通知并执行终止清理，旧 Task 原先会重新显示遮罩（集成测试退出 1）；AppDelegate 增加 lifecycleGeneration，在终止时使排队屏幕任务失效后，19 项全部通过。默认构造保持原有系统通知中心、模型与退出行为；仅增加依赖注入便于隔离。
+- 两组 smoke 使用 UUID defaults suite 并清理，独立通知中心模拟 sleep/wake 和 screen 事件，不修改实际用户偏好、不终止旧应用。模型时钟可控，不等待完整工作周期。部分正向检查用 3 秒条件轮询，负向检查仍使用 650/750ms 观察窗口，不能视为任意调度压力下的证明。
+
+验证限制：完整 XCTest 在当前 CLT 环境不可用，本次未重跑；smoke 不替代 XCTest。集成脚本排除 EyeRestApp.swift 的 SwiftUI @main，不覆盖 Settings/commands 与真实菜单输入；终止测试直接调用正式生命周期处理函数，不等于真实系统退出验收。程序化窗口检查不等于人工视觉验收，不覆盖未保存草稿在阶段变化/窗口重开时的行为、滑杆/中文输入/滚动流畅度、小屏高缩放底部可达性、真实睡眠和电源事件、热插拔、Spaces、Stage Manager、系统注销/重启/关机。最低 macOS 13、Intel、Developer ID/公证与 quarantine 分发未验证。

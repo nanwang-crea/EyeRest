@@ -29,6 +29,10 @@ swiftc Sources/EyeCore/Core.swift scripts/CoreSmoke.swift -o .build/core-smoke
 sh scripts/check-model.sh
 # 活动桌面的真实多屏遮罩检查（短暂显示遮罩）：
 sh scripts/check-overlay.sh
+# 真实 Timer 与驱动生命周期检查：
+sh scripts/check-runtime.sh
+# 正式 AppDelegate 自动遮罩链路（活动桌面，短暂显示遮罩）：
+sh scripts/check-integration.sh
 ```
 
 打包脚本构建 release、生成 `.app` 并进行 ad-hoc 签名及严格签名验证。输出 `dist/EyeRest.app`。
@@ -51,12 +55,15 @@ sh scripts/check-overlay.sh
 
 ## 尚需实机验收
 
-本次只执行了程序化真实遮罩窗口检查，不声称以下完整交互项目已通过：
+补充验证：Runtime smoke 14 项、正式 AppDelegate 集成 smoke 19 项（当前双屏）全部通过，AppModel 27 项重跑通过；正式 SwiftUI 入口已编译但未启动验收。新增回归复现并修复了终止前已排队屏幕通知在清理后重新创建遮罩的竞态。测试使用独立进程、UUID 偏好 suite、可控模型时钟及真实 0.25 秒 Timer；没有修改实际偏好或退出旧应用。本轮未重新打包 dist 应用。
+
+程序化检查不等于以下完整交互项目已通过：
 
 1. 设置保存后重启恢复；关闭设置窗口后菜单栏持续工作。
 2. 立即休息、倒计时结束、提前结束、退出开关及 Command-Q 的组合。
 3. 双屏不同缩放、显示器热插拔、独立 Spaces、其他应用全屏及 Stage Manager。
 4. 工作/休息/暂停状态下睡眠唤醒；严格模式下注销、重启和关机。
 5. 最低支持版本 macOS 13、Intel 架构及带 quarantine 的外部分发启动。
+6. 未保存草稿在暂停/恢复、休息结束及关闭重开窗口后的行为；滑杆、中文输入、滚动流畅度，以及 820×560 / 小屏高缩放下底部可达性。
 
 本应用仅辅助规律休息，不提供医疗诊断或疗效保证。
