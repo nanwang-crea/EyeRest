@@ -7,8 +7,9 @@ struct OverlaySmoke {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let defaults = UserDefaults(suiteName: "EyeRest.OverlaySmoke.\(UUID().uuidString)")!
-        let model = AppModel(defaults: defaults)
+        let suite = "EyeRest.OverlaySmoke.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let model = AppModel(defaults: defaults, terminate: {})
         let overlay = OverlayController(model: model)
         model.phaseChanged = {
             if model.engine.phase == .resting { overlay.show() }
@@ -41,6 +42,8 @@ struct OverlaySmoke {
                     verify(!app.windows.contains { $0.level == .screenSaver && $0.isVisible }, "skip removes overlays")
                     print("Overlay smoke failures: \(failures)")
                     fflush(stdout)
+                    defaults.removePersistentDomain(forName: suite)
+                    model.phaseChanged = nil
                     exit(failures == 0 ? 0 : 1)
                 }
             }

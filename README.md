@@ -25,17 +25,23 @@ swift test --disable-sandbox
 mkdir -p .build
 swiftc Sources/EyeCore/Core.swift scripts/CoreSmoke.swift -o .build/core-smoke
 .build/core-smoke
+# 无真实 Timer 的 AppModel 确定性检查：
+sh scripts/check-model.sh
+# 活动桌面的真实多屏遮罩检查（短暂显示遮罩）：
+sh scripts/check-overlay.sh
 ```
 
 打包脚本构建 release、生成 `.app` 并进行 ad-hoc 签名及严格签名验证。输出 `dist/EyeRest.app`。
 
-本次验证：release 构建与签名验证退出码 0；16 项独立核心 smoke checks 通过，覆盖时长归一化、文本处理、存储往返、计时边界、暂停恢复、跳过权限和设置生效。XCTest 套件已提供，但当前 Command Line Tools 缺失 XCTest，未能运行；smoke checks 不替代完整套件。
+本次重构验证：debug/release 构建、打包和严格签名验证退出码 0；16 项核心 smoke、16 项 AppModel smoke 全部通过；真实双屏遮罩创建/重建/尺寸覆盖/移除检查失败数 0。CLT 有缺失搜索路径的链接警告但构建成功。XCTest 套件已提供，但当前 Command Line Tools 缺失 XCTest，本次未重跑；smoke checks 不替代完整套件。详见 [架构与验证限制](docs/architecture.md)。
 
 ## 可扩展结构
 
 - `Sources/EyeCore/Core.swift`：无 UI 的设置模型和计时状态机，时间作为输入，便于确定性测试。
-- `Sources/EyeRest/AppModel.swift`：本地持久化、计时驱动、系统睡眠通知、菜单栏及窗口协调。
-- `Sources/EyeRest/Views.swift`：设置、菜单及休息页面。可添加主题、提示组件或其他休息内容。
+- `Sources/EyeRest/AppModel.swift`：设置持久化、用户命令和阶段协调；注入时钟/退出，不启动系统事件源。
+- `Sources/EyeRest/RuntimeDriver.swift`：显式 start/stop 的 Timer 与工作区通知适配器。
+- `Sources/EyeRest/EyeRestApp.swift` / `AppDelegate.swift`：入口、依赖组合、菜单栏及窗口生命周期。
+- `Sources/EyeRest/DashboardView.swift` / `MenuView.swift` / `RestView.swift` / `EyeStyle.swift`：设置草稿、页面和共享样式。
 - `Sources/EyeRest/OverlayController.swift`：多屏窗口呈现，与计时逻辑分离。
 - `Tests/EyeCoreTests/CoreTests.swift`：XCTest 测试。
 
@@ -43,7 +49,7 @@ swiftc Sources/EyeCore/Core.swift scripts/CoreSmoke.swift -o .build/core-smoke
 
 ## 尚需实机验收
 
-本次未执行 GUI 自动化，不声称以下项目已通过：
+本次只执行了程序化真实遮罩窗口检查，不声称以下完整交互项目已通过：
 
 1. 设置保存后重启恢复；关闭设置窗口后菜单栏持续工作。
 2. 立即休息、倒计时结束、提前结束、退出开关及 Command-Q 的组合。

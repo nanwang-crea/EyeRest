@@ -2,17 +2,6 @@ import SwiftUI
 import AppKit
 import EyeCore
 
-private enum EyeStyle {
-    static let accent = Color(red: 0.20, green: 0.43, blue: 0.36)
-    static func colors(_ theme: String) -> [Color] {
-        switch theme {
-        case "ocean": return [Color(red: 0.10, green: 0.25, blue: 0.34), Color(red: 0.03, green: 0.10, blue: 0.17)]
-        case "night": return [Color(red: 0.23, green: 0.20, blue: 0.31), Color(red: 0.08, green: 0.07, blue: 0.13)]
-        default: return [Color(red: 0.16, green: 0.31, blue: 0.26), Color(red: 0.04, green: 0.13, blue: 0.11)]
-        }
-    }
-}
-
 private struct SettingsCard<Content: View>: View {
     let title: String
     let symbol: String
@@ -30,38 +19,6 @@ private struct SettingsCard<Content: View>: View {
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.06)))
-    }
-}
-
-struct MenuView: View {
-    @ObservedObject var model: AppModel
-    let openSettings: () -> Void
-    var body: some View {
-        VStack(spacing: 18) {
-            HStack {
-                Label("目间", systemImage: "leaf.fill").font(.headline)
-                Spacer()
-                Text("EYEREST").font(.system(size: 9, weight: .medium)).tracking(2).foregroundStyle(.secondary)
-            }
-            VStack(spacing: 8) {
-                Text(model.phaseText).font(.caption).foregroundStyle(.secondary)
-                Text(model.timeText).font(.system(size: 44, weight: .light, design: .rounded)).monospacedDigit()
-            }.padding(.vertical, 8)
-            if model.engine.phase == .resting {
-                Button("结束本次休息") { model.skip() }.disabled(!model.settings.allowSkip)
-            } else {
-                HStack {
-                    Button("立即休息") { model.rest() }.buttonStyle(.borderedProminent).tint(EyeStyle.accent)
-                    Button(model.engine.phase == .paused ? "继续" : "暂停") { model.pause() }
-                }
-            }
-            Divider()
-            HStack {
-                Button("设置…", action: openSettings).disabled(model.engine.phase == .resting)
-                Spacer()
-                Button("退出应用") { model.quit() }.disabled(!model.canQuit)
-            }
-        }.padding(22).frame(width: 280).background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -222,44 +179,3 @@ struct DashboardView: View {
     }
 }
 
-struct RestView: View {
-    @ObservedObject var model: AppModel
-    private var colors: [Color] { EyeStyle.colors(model.settings.theme) }
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            GeometryReader { geometry in
-                ScrollView {
-                VStack(spacing: 26) {
-                    Label("目间  /  A MOMENT FOR YOUR EYES", systemImage: "leaf")
-                        .font(.caption).tracking(3).opacity(0.65)
-                    ZStack {
-                        Circle().stroke(.white.opacity(0.04), lineWidth: 1).frame(width: 156, height: 156)
-                        Circle().fill(.white.opacity(0.035)).frame(width: 120, height: 120)
-                        Circle().stroke(.white.opacity(0.14), lineWidth: 1).frame(width: 120, height: 120)
-                        Image(systemName: "leaf").font(.system(size: 38, weight: .ultraLight))
-                    }.accessibilityHidden(true)
-                    Text(model.settings.title).font(.system(size: 38, weight: .light)).multilineTextAlignment(.center)
-                    Text(model.settings.message).font(.title3).lineSpacing(8).multilineTextAlignment(.center).opacity(0.8)
-                    Text(model.timeText).font(.system(size: 76, weight: .ultraLight, design: .rounded)).monospacedDigit()
-                        .accessibilityLabel("休息剩余 \(model.timeText)")
-                    Text("暂时放下屏幕，让视线去更远的地方。") .font(.caption).opacity(0.6)
-                    HStack(spacing: 20) {
-                        if model.settings.allowSkip {
-                            Button("结束本次休息") { model.skip() }.keyboardShortcut(.escape, modifiers: [])
-                        }
-                        if model.settings.allowQuit {
-                            Button("退出应用") { model.quit() }
-                        }
-                    }.buttonStyle(.bordered)
-                    if !model.settings.allowSkip && !model.settings.allowQuit {
-                        Text("专注休息模式 · 倒计时结束后自动返回\n紧急情况下仍可使用 macOS 强制退出。")
-                            .font(.caption).multilineTextAlignment(.center).opacity(0.6)
-                    }
-                }.padding(48).frame(maxWidth: 900)
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                }.scrollIndicators(.hidden)
-            }
-        }.foregroundStyle(.white).ignoresSafeArea()
-    }
-}
