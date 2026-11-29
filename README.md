@@ -33,7 +33,9 @@ sh scripts/check-overlay.sh
 
 打包脚本构建 release、生成 `.app` 并进行 ad-hoc 签名及严格签名验证。输出 `dist/EyeRest.app`。
 
-本次重构验证：debug/release 构建、打包和严格签名验证退出码 0；16 项核心 smoke、16 项 AppModel smoke 全部通过；真实双屏遮罩创建/重建/尺寸覆盖/移除检查失败数 0。CLT 有缺失搜索路径的链接警告但构建成功。XCTest 套件已提供，但当前 Command Line Tools 缺失 XCTest，本次未重跑；smoke checks 不替代完整套件。详见 [架构与验证限制](docs/architecture.md)。
+本次性能优化验证：debug/release 构建、打包和严格签名验证退出码 0；16 项核心 smoke、27 项 AppModel smoke 全部通过；真实双屏遮罩创建/重建/尺寸覆盖/移除检查失败数 0。CLT 有缺失搜索路径的链接警告但构建成功。XCTest 套件已提供，但当前 Command Line Tools 缺失 XCTest，本次未重跑；smoke checks 不替代完整套件。详见 [架构与验证限制](docs/architecture.md)。
+
+本次保留 0.25 秒阶段检测和精确单调截止时间，仅将秒数显示拆成独立订阅，并隔离设置草稿。40 次普通 tick 实测 AppModel 发布 0 次、倒计时发布 10 次；暂停 tick 无发布。此计数不代表 GUI 帧率或流畅度已验证。默认沙箱构建遇到构建服务写 manifest 的 EPERM，后经正式解除沙箱审批完成上述验证。
 
 ## 可扩展结构
 

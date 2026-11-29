@@ -2,10 +2,23 @@ import Foundation
 import Combine
 import EyeCore
 
+/// Display projection only; the engine retains its precise monotonic deadline.
+@MainActor
+final class CountdownState: ObservableObject {
+    @Published private(set) var seconds: Int
+    init(remaining: TimeInterval) { seconds = Int(ceil(remaining)) }
+    var text: String { String(format: "%02d:%02d", seconds / 60, seconds % 60) }
+    func update(remaining: TimeInterval) {
+        let next = Int(ceil(remaining))
+        if next != seconds { seconds = next }
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var settings: EyeSettings
-    @Published private(set) var engine: SessionEngine
+    private(set) var engine: SessionEngine
+    let countdown: CountdownState
     @Published var notice = ""
     private var sleeping = false
     var phaseChanged: (() -> Void)?
@@ -24,7 +37,9 @@ final class AppModel: ObservableObject {
             .flatMap { try? JSONDecoder().decode(EyeSettings.self, from: $0) }
         let settings = (loaded ?? EyeSettings()).normalized()
         self.settings = settings
-        self.engine = SessionEngine(settings: settings, now: now())
+        let engine = SessionEngine(settings: settings, now: now())
+        self.engine = engine
+        self.countdown = CountdownState(remaining: engine.remaining)
     }
 
     func systemWillSleep() { sleeping = true }
@@ -33,13 +48,20 @@ final class AppModel: ObservableObject {
         sleeping = false
         // System sleep counts as a break, but explicit pause survives wake.
         guard engine.phase != .paused else { return }
-        engine.restartWork(now: now(), settings: settings)
+        updateEngine { $0.restartWork(now: now(), settings: settings) }
         phaseChanged?()
     }
 
-    var timeText: String {
-        let seconds = Int(ceil(engine.remaining))
-        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    var timeText: String { countdown.text }
+
+    // Publish before committing a phase change, never for subsecond bookkeeping.
+    // Countdown does not forward objectWillChange to the parent model.
+    private func updateEngine(_ update: (inout SessionEngine) -> Void) {
+        var next = engine
+        update(&next)
+        if next.phase != engine.phase { objectWillChange.send() }
+        engine = next
+        countdown.update(remaining: next.remaining)
     }
     var phaseText: String {
         switch engine.phase {
@@ -56,20 +78,20 @@ final class AppModel: ObservableObject {
     func tick() {
         guard !sleeping else { return }
         let previous = engine.phase
-        engine.tick(now: now(), settings: settings)
+        updateEngine { $0.tick(now: now(), settings: settings) }
         if engine.phase != previous { phaseChanged?() }
     }
     func rest() {
         guard engine.phase != .resting else { return }
-        engine.startRest(now: now(), settings: settings)
+        updateEngine { $0.startRest(now: now(), settings: settings) }
         phaseChanged?()
     }
     func skip() {
-        engine.skipRest(now: now(), settings: settings)
+        updateEngine { $0.skipRest(now: now(), settings: settings) }
         phaseChanged?()
     }
     func pause() {
-        engine.togglePause(now: now(), settings: settings)
+        updateEngine { $0.togglePause(now: now(), settings: settings) }
         phaseChanged?()
     }
     func save(_ value: EyeSettings) {
@@ -82,7 +104,7 @@ final class AppModel: ObservableObject {
     }
     func applyNow() {
         guard engine.phase != .resting else { return }
-        engine.restartWork(now: now(), settings: settings)
+        updateEngine { $0.restartWork(now: now(), settings: settings) }
         phaseChanged?()
         notice = "已按当前设置开始新的工作周期。"
     }

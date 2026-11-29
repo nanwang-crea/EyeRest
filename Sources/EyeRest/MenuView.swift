@@ -14,7 +14,7 @@ struct MenuView: View {
             }
             VStack(spacing: 8) {
                 Text(model.phaseText).font(.caption).foregroundStyle(.secondary)
-                Text(model.timeText).font(.system(size: 44, weight: .light, design: .rounded)).monospacedDigit()
+                CountdownText(countdown: model.countdown).font(.system(size: 44, weight: .light, design: .rounded)).monospacedDigit()
             }.padding(.vertical, 8)
             if model.engine.phase == .resting {
                 Button("结束本次休息") { model.skip() }.disabled(!model.settings.allowSkip)

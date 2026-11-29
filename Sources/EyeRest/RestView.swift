@@ -21,8 +21,7 @@ struct RestView: View {
                     }.accessibilityHidden(true)
                     Text(model.settings.title).font(.system(size: 38, weight: .light)).multilineTextAlignment(.center)
                     Text(model.settings.message).font(.title3).lineSpacing(8).multilineTextAlignment(.center).opacity(0.8)
-                    Text(model.timeText).font(.system(size: 76, weight: .ultraLight, design: .rounded)).monospacedDigit()
-                        .accessibilityLabel("休息剩余 \(model.timeText)")
+                    CountdownText(countdown: model.countdown, accessibilityPrefix: "休息剩余 ").font(.system(size: 76, weight: .ultraLight, design: .rounded)).monospacedDigit()
                     Text("暂时放下屏幕，让视线去更远的地方。") .font(.caption).opacity(0.6)
                     HStack(spacing: 20) {
                         if model.settings.allowSkip {

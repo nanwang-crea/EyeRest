@@ -64,7 +64,6 @@ private struct DurationControl: View {
 
 struct DashboardView: View {
     @ObservedObject var model: AppModel
-    @StateObject private var editor = SettingsDraft()
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
@@ -80,7 +79,7 @@ struct DashboardView: View {
                         Circle().fill(Color.white.opacity(0.7)).frame(width: 6, height: 6)
                         Text(model.phaseText).font(.caption).opacity(0.75)
                     }
-                    Text(model.timeText).font(.system(size: 49, weight: .light, design: .rounded)).monospacedDigit()
+                    CountdownText(countdown: model.countdown).font(.system(size: 49, weight: .light, design: .rounded)).monospacedDigit()
                 }.padding(.vertical, 12)
                 Button { model.rest() } label: {
                     HStack { Text("休息一下"); Spacer(); Image(systemName: "arrow.up.right") }
@@ -97,6 +96,19 @@ struct DashboardView: View {
             .padding(24).frame(width: 230).frame(maxHeight: .infinity)
             .foregroundStyle(.white)
             .background(LinearGradient(colors: EyeStyle.colors("forest"), startPoint: .topLeading, endPoint: .bottomTrailing))
+            SettingsEditor(model: model)
+        }
+        .frame(minWidth: 820, minHeight: 560)
+        .clipped()
+        .disabled(model.engine.phase == .resting)
+    }
+}
+
+/// Draft changes invalidate the editor, not the sidebar or countdown.
+private struct SettingsEditor: View {
+    @ObservedObject var model: AppModel
+    @StateObject private var editor = SettingsDraft()
+    var body: some View {
             VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -155,10 +167,6 @@ struct DashboardView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }.controlSize(.large).padding(20)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .windowBackgroundColor))
-        }
-        .frame(minWidth: 820, minHeight: 560)
-        .clipped()
-        .disabled(model.engine.phase == .resting)
         .onAppear { editor.value = model.settings }
     }
     private func themeOption(_ id: String, title: String) -> some View {
